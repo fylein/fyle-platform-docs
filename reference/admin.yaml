@@ -804,6 +804,98 @@ paths:
               schema:
                 $ref: '#/components/schemas/404'
   /admin/dwolla/customers/documents:
+    get:
+      tags:
+        - Dwolla
+      summary: List customer verification documents
+      description: Retrieves customer verification documents.
+      operationId: dwolla_customer_documents_admin_get
+      parameters: []
+      responses:
+        '200':
+          description: Documents
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                  - data
+                  - count
+                properties:
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      additionalProperties: false
+                      required:
+                        - type
+                        - status
+                        - document_verification_status
+                        - failure_reason
+                        - all_failure_reasons
+                      properties:
+                        type:
+                          type: string
+                          enum:
+                            - passport
+                            - license
+                            - id_card
+                            - other
+                        status:
+                          type: string
+                          enum:
+                            - pending
+                            - reviewed
+                        document_verification_status:
+                          type: string
+                          enum:
+                            - pending
+                            - accepted
+                            - rejected
+                        failure_reason:
+                          type: string
+                          nullable: true
+                        all_failure_reasons:
+                          type: array
+                          items:
+                            type: object
+                            additionalProperties: false
+                            required:
+                              - code
+                              - description
+                            properties:
+                              code:
+                                type: string
+                              description:
+                                type: string
+                  count:
+                    type: integer
+                    minimum: 0
+        '400':
+          description: Bad request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/400'
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/401'
+        '403':
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/403'
+        '404':
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/404'
     post:
       tags:
         - Dwolla
