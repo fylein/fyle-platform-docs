@@ -114,6 +114,8 @@ tags:
   - name: Spender Onboarding
     description: |
       These APIs gives you access to manage your spender onboarding progress.
+  - name: Year End Wrap
+    description: Retrieve your personal year-end expense metrics.
 paths:
   /spender/budgets:
     get:
@@ -9451,6 +9453,125 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/403'
+  /spender/year_end_wrap:
+    get:
+      x-internal: true
+      tags:
+        - Year End Wrap
+      security:
+        - oauth2:
+            - '*'
+      summary: Get spender year-end wrap metrics
+      operationId: spender_year_end_wrap_get
+      description: |
+        Returns personal expense metrics for January 1 through November 30, 2026 UTC.
+        Requires the `FYLER` role. The API derives the organization and user IDs from the authenticated principal.
+        If the metrics are unavailable, including during generation, the response is `200` with `data.eligible` set to `false`.
+      responses:
+        '200':
+          description: The spender's wrap metrics or their eligibility status when metrics are unavailable.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                  - data
+                properties:
+                  data:
+                    oneOf:
+                      - $ref: '#/components/schemas/year_end_wrap_eligible_out'
+                      - $ref: '#/components/schemas/year_end_wrap_ineligible_out'
+              examples:
+                eligible:
+                  summary: Wrap metrics available
+                  value:
+                    data:
+                      eligible: true
+                      year: 2026
+                      currency: USD
+                      total_spend: 10000
+                      expense_count: 80
+                      report_count: 12
+                      monthly_expense_totals:
+                        - month: 2026-01
+                          amount: 500
+                        - month: 2026-02
+                          amount: 600
+                        - month: 2026-03
+                          amount: 900
+                        - month: 2026-04
+                          amount: 700
+                        - month: 2026-05
+                          amount: 800
+                        - month: 2026-06
+                          amount: 1000
+                        - month: 2026-07
+                          amount: 1000
+                        - month: 2026-08
+                          amount: 800
+                        - month: 2026-09
+                          amount: 1100
+                        - month: 2026-10
+                          amount: 1200
+                        - month: 2026-11
+                          amount: 1400
+                      top_categories:
+                        - category_id: '141'
+                          name: Food
+                          amount: 3000
+                          percentage: 30
+                        - category_id: '142'
+                          name: Travel
+                          amount: 2000
+                          percentage: 20
+                        - category_id: '143'
+                          name: Software
+                          amount: 1800
+                          percentage: 18
+                      expense_submission_time_buckets:
+                        within_2_days:
+                          expense_count: 40
+                          percentage: 50
+                        within_4_days:
+                          expense_count: 60
+                          percentage: 75
+                        within_1_week:
+                          expense_count: 72
+                          percentage: 90
+                      badges:
+                        - key: CURRENCY_COLLECTOR
+                          metric:
+                            currency_count: 3
+                        - key: FINANCE_FAVORITE
+                        - key: GOING_THE_EXTRA_MILE
+                ineligible:
+                  summary: Wrap metrics unavailable
+                  value:
+                    data:
+                      eligible: false
+        '400':
+          description: Bad request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/400'
+        '401':
+          description: Unauthorized request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/401'
+        '403':
+          description: The caller lacks the `FYLER` role or the authenticated principal is missing an organization or user ID.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                    example: You don't have permissions to access this resource
 components:
   securitySchemes:
     oauth2:
@@ -26369,6 +26490,145 @@ components:
           description: |
             `true` if the user dismissed the pre-prompt (native rating prompt was not shown); `false` if the native
             rating prompt was shown. The server records the corresponding timestamp at request time using server UTC time.
+    year_end_wrap_submission_time_bucket_out:
+      type: object
+      additionalProperties: false
+      required:
+        - expense_count
+        - percentage
+      properties:
+        expense_count:
+          type: integer
+        percentage:
+          type: number
+          nullable: true
+          description: Percentage of expenses created during the reporting period, or null when the spender created zero expenses.
+    year_end_wrap_eligible_out:
+      title: Metrics available
+      type: object
+      additionalProperties: false
+      required:
+        - eligible
+        - year
+        - currency
+        - total_spend
+        - expense_count
+        - report_count
+        - monthly_expense_totals
+        - top_categories
+        - expense_submission_time_buckets
+        - badges
+      properties:
+        eligible:
+          type: boolean
+          enum:
+            - true
+        year:
+          type: integer
+          enum:
+            - 2026
+        currency:
+          type: string
+          description: Organization currency used for spend amounts.
+        total_spend:
+          type: number
+          description: Total spend on expenses created during the reporting period.
+        expense_count:
+          type: integer
+          description: Number of expenses created during the reporting period.
+        report_count:
+          type: integer
+          description: Number of reports created during the reporting period.
+        monthly_expense_totals:
+          type: array
+          description: Expense totals from January through November in chronological order, including months with zero spend.
+          items:
+            type: object
+            additionalProperties: false
+            required:
+              - month
+              - amount
+            properties:
+              month:
+                type: string
+                description: Month in YYYY-MM format.
+              amount:
+                type: number
+        top_categories:
+          type: array
+          description: Up to three expense categories ranked by spend.
+          items:
+            type: object
+            additionalProperties: false
+            required:
+              - category_id
+              - name
+              - amount
+              - percentage
+            properties:
+              category_id:
+                type: string
+              name:
+                type: string
+              amount:
+                type: number
+              percentage:
+                type: number
+                nullable: true
+                description: Percentage of total spend, or null when total spend is zero.
+        expense_submission_time_buckets:
+          type: object
+          description: Cumulative counts by time from expense creation to submission within the reporting period.
+          additionalProperties: false
+          required:
+            - within_2_days
+            - within_4_days
+            - within_1_week
+          properties:
+            within_2_days:
+              $ref: '#/components/schemas/year_end_wrap_submission_time_bucket_out'
+            within_4_days:
+              $ref: '#/components/schemas/year_end_wrap_submission_time_bucket_out'
+            within_1_week:
+              $ref: '#/components/schemas/year_end_wrap_submission_time_bucket_out'
+        badges:
+          type: array
+          description: All badges earned by the spender.
+          items:
+            type: object
+            additionalProperties: false
+            required:
+              - key
+            properties:
+              key:
+                type: string
+                enum:
+                  - CHIEF_EXPENSE_OFFICER
+                  - CURRENCY_COLLECTOR
+                  - FINANCE_FAVORITE
+                  - GOING_THE_EXTRA_MILE
+                  - SMOOTH_OPERATOR
+              metric:
+                type: object
+                description: Included for the `CURRENCY_COLLECTOR` badge.
+                additionalProperties: false
+                required:
+                  - currency_count
+                properties:
+                  currency_count:
+                    type: integer
+                    description: Number of distinct original expense currencies.
+    year_end_wrap_ineligible_out:
+      title: Metrics unavailable
+      type: object
+      additionalProperties: false
+      required:
+        - eligible
+      properties:
+        eligible:
+          type: boolean
+          enum:
+            - false
   parameters:
     q:
       in: query
