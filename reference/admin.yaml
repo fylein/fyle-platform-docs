@@ -13473,6 +13473,91 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/403'
+  /admin/tax_groups/delete/bulk:
+    post:
+      x-internal: false
+      tags:
+        - Tax Groups
+      security:
+        - oauth2:
+            - '*'
+      summary: Delete tax rates
+      description: |
+        Deletes unused tax rates. If any supplied tax rate is the default tax rate, is linked to a tax
+        group, or is used by expenses, the request fails without deleting any tax rate. A maximum of 200
+        unique tax rate IDs can be processed. Repeated IDs are deduplicated in first-seen order before
+        the limit is enforced.
+      operationId: tax_groups_delete_bulk_post
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+                - data
+              properties:
+                data:
+                  type: array
+                  items:
+                    $ref: '#/components/schemas/tax_group_in_only_id'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+        '400':
+          description: Bad request
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                properties:
+                  message:
+                    type: string
+                  data:
+                    type: object
+                    nullable: true
+                    example: null
+                  error:
+                    type: string
+                    example: InvalidUsage
+              examples:
+                limit_exceeded:
+                  summary: More than 200 unique tax rate IDs supplied
+                  value:
+                    message: Cannot perform action for more than 200 tax rates at once.
+                    data: null
+                    error: InvalidUsage
+                default_tax_rate:
+                  summary: A supplied tax rate is the default tax rate
+                  value:
+                    message: Unset the default tax rate before deleting it.
+                    data: null
+                    error: InvalidUsage
+                in_use:
+                  summary: A supplied tax rate is linked to a tax group or used by expenses
+                  value:
+                    message: One or more Tax Rate(s) cannot be deleted because it is in use.
+                    data: null
+                    error: InvalidUsage
+        '401':
+          description: Unauthorised request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/401'
+        '403':
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/403'
   /admin/budgets:
     post:
       x-internal: false
