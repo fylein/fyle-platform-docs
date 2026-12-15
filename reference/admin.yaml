@@ -13406,6 +13406,73 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/403'
+  /admin/tax_groups/delete_summary/bulk:
+    post:
+      x-internal: false
+      tags:
+        - Tax Groups
+      security:
+        - oauth2:
+            - '*'
+      summary: Create delete summary for tax rates
+      description: |
+        Returns which of the supplied tax rates can be deleted and one reason for each tax rate that
+        cannot. A tax rate is not deletable if it is the default tax rate, is linked to a tax group,
+        or is used by expenses; the reasons are checked in that order. A maximum of 200 unique tax rate
+        IDs can be processed. Repeated IDs are deduplicated in first-seen order before the limit is
+        enforced.
+      operationId: tax_groups_delete_summary_bulk_post
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+                - data
+              properties:
+                data:
+                  type: array
+                  items:
+                    $ref: '#/components/schemas/tax_group_in_only_id'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/tax_group_delete_summary_out'
+        '400':
+          description: Bad request
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                properties:
+                  message:
+                    type: string
+                    example: Cannot perform action for more than 200 tax rates at once.
+                  data:
+                    type: object
+                    nullable: true
+                    example: null
+                  error:
+                    type: string
+                    example: InvalidUsage
+        '401':
+          description: Unauthorised request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/401'
+        '403':
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/403'
   /admin/budgets:
     post:
       x-internal: false
@@ -34724,6 +34791,60 @@ components:
           example: false
         code:
           $ref: '#/components/schemas/code'
+    tax_group_in_only_id:
+      type: object
+      required:
+        - id
+      additionalProperties: false
+      properties:
+        id:
+          $ref: '#/components/schemas/id_string'
+    tax_group_delete_summary_out:
+      type: object
+      additionalProperties: false
+      required:
+        - data
+      properties:
+        data:
+          type: object
+          additionalProperties: false
+          required:
+            - delete_count
+            - tax_groups
+            - non_deletable_tax_groups
+          properties:
+            delete_count:
+              type: integer
+              description: Count of tax rates that can be deleted from the supplied tax rates.
+              example: 1
+            tax_groups:
+              type: array
+              description: Tax rates that can be deleted.
+              example:
+                - id: tgP7qR8sT9uV
+              items:
+                $ref: '#/components/schemas/tax_group_in_only_id'
+            non_deletable_tax_groups:
+              type: array
+              description: Tax rates that cannot be deleted, with exactly one reason each.
+              example:
+                - id: tgA1bC2dE3fG
+                  reason: Tax rate is linked to a tax group.
+              items:
+                type: object
+                additionalProperties: false
+                required:
+                  - id
+                  - reason
+                properties:
+                  id:
+                    $ref: '#/components/schemas/id_string'
+                  reason:
+                    type: string
+                    enum:
+                      - Tax rate is the default tax rate.
+                      - Tax rate is linked to a tax group.
+                      - Tax rate is used by expenses.
     budget_type:
       nullable: false
       type: string
