@@ -4534,7 +4534,11 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/404'
+                type: object
+                properties:
+                  message:
+                    type: string
+                    example: No onboarding was found for this spender.
   /spender/onboarding/process_step_show_welcome_modal:
     post:
       x-internal: true
@@ -9607,6 +9611,8 @@ components:
         message:
           enum:
             - Forbidden
+            - You don't have permissions to access this resource
+            - you don't have permissions to access this resource
           type: string
           description: |
             This error means current user does not have enough permissions to perform this operation.
@@ -10325,8 +10331,11 @@ components:
       type: object
       additionalProperties: false
       required:
+        - id
         - org_id
         - user_id
+        - created_at
+        - updated_at
         - category_ids
         - cost_center_ids
         - project_ids
@@ -10336,6 +10345,12 @@ components:
         - vehicle_types
         - currencies
       properties:
+        id:
+          $ref: '#/components/schemas/id_string'
+        created_at:
+          $ref: '#/components/schemas/created_at'
+        updated_at:
+          $ref: '#/components/schemas/updated_at'
         user_id:
           $ref: '#/components/schemas/user_id'
         org_id:
@@ -10358,10 +10373,11 @@ components:
             - '123121'
         cost_center_ids:
           type: array
+          nullable: true
           items:
             type: string
           description: |
-            list of last five recently used cost center ids
+            list of last five recently used cost center ids, null when none have been used yet
           example:
             - '123121'
         locations:
