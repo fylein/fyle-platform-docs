@@ -87,6 +87,9 @@ tags:
   - name: Subscriptions
     description: |
       This API allows you to subscribe to different events.
+  - name: Tax Codes
+    description: |
+      This API lists tax rates and tax groups in your current organisation.
   - name: Tax Groups
     description: |
       These APIs gives you access to manage your organisation's Tax Groups data.
@@ -4877,6 +4880,94 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/404'
+  /spender/tax_codes:
+    get:
+      x-internal: false
+      tags:
+        - Tax Codes
+      summary: List tax codes
+      operationId: tax_codes_list
+      description: |
+        Returns tax codes from the spender's current organisation.
+
+        Individual tax rates (`RATE`) are available regardless of multi-tax settings.
+        Tax groups (`GROUP`) are included only for organisations whose multi-tax settings
+        have both `allowed` and `enabled` set to true. Enabled and disabled tax codes are
+        returned; use `is_enabled=is.true` to request enabled tax codes only.
+
+        Filtering on response fields, sorting and pagination are supported. For example,
+        use `type=eq.RATE` or `id=eq.<tax_code_id>` to filter the list.
+        See the [Guide to Data APIs](https://docs.fylehq.com/docs/fyle-platform-docs/ZG9jOjI3Mzk2NTM3-guide-to-data-ap-is#filtering)
+        for query syntax.
+      parameters:
+        - in: query
+          name: org_id
+          required: false
+          description: Filter within the current organisation; this cannot expand organisation visibility.
+          schema:
+            type: string
+            example: eq.orogUH5lw1QX
+        - in: query
+          name: limit
+          required: false
+          description: Maximum number of tax codes to return.
+          schema:
+            type: integer
+            maximum: 200
+            default: 200
+        - in: query
+          name: offset
+          required: false
+          description: Number of tax codes to skip.
+          schema:
+            type: integer
+            default: 0
+        - in: query
+          name: order
+          required: false
+          description: Sort by a response field using the standard Data API ordering syntax.
+          schema:
+            type: string
+            example: name.asc
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                  - data
+                  - count
+                  - offset
+                properties:
+                  count:
+                    $ref: '#/components/schemas/count'
+                  offset:
+                    $ref: '#/components/schemas/offset'
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/tax_code_out'
+        '400':
+          description: Bad request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/400'
+        '401':
+          description: Unauthorized request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/401'
+        '403':
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/403'
   /spender/tax_groups:
     get:
       x-internal: false
@@ -11976,6 +12067,9 @@ components:
         - source_account
         - tax_amount
         - tax_group_id
+        - tax_detail_id
+        - tax_detail
+        - tax_breakdown
         - calculated_tax_amount
         - is_billable
         - is_reimbursable
@@ -12177,6 +12271,53 @@ components:
           allOf:
             - $ref: '#/components/schemas/fk_string'
           nullable: true
+        tax_detail_id:
+          allOf:
+            - $ref: '#/components/schemas/fk_string'
+          nullable: true
+          description: ID of the selected composite tax group, or null for standalone tax rates and untaxed expenses.
+        tax_detail:
+          type: object
+          nullable: true
+          additionalProperties: false
+          required:
+            - name
+            - percentage
+          description: Current metadata of the selected composite tax group, or null when none is selected.
+          properties:
+            name:
+              type: string
+            percentage:
+              type: number
+        tax_breakdown:
+          type: array
+          nullable: true
+          description: Saved component IDs and entered and calculated amounts, enriched with current tax rate metadata. Null for standalone tax rates and untaxed expenses.
+          items:
+            type: object
+            additionalProperties: false
+            required:
+              - tax_group_id
+              - name
+              - code
+              - percentage
+              - tax_amount
+              - calculated_tax_amount
+            properties:
+              tax_group_id:
+                $ref: '#/components/schemas/id_string'
+              name:
+                type: string
+              code:
+                type: string
+                nullable: true
+              percentage:
+                type: number
+              tax_amount:
+                type: number
+              calculated_tax_amount:
+                type: number
+                readOnly: true
         calculated_tax_amount:
           type: number
           nullable: true
@@ -12640,6 +12781,17 @@ components:
       description: |
         The expense amount as claimed by user.
       example: 1984.18
+    expense_tax_breakdown_in:
+      type: object
+      additionalProperties: false
+      required:
+        - tax_group_id
+        - tax_amount
+      properties:
+        tax_group_id:
+          $ref: '#/components/schemas/fk_string'
+        tax_amount:
+          type: number
     is_reimbursable:
       type: boolean
       nullable: true
@@ -12783,6 +12935,17 @@ components:
           allOf:
             - $ref: '#/components/schemas/fk_string'
           nullable: true
+        tax_detail_id:
+          allOf:
+            - $ref: '#/components/schemas/fk_string'
+          nullable: true
+          description: Composite tax group selection; mutually exclusive with tax_group_id.
+        tax_breakdown:
+          type: array
+          nullable: true
+          description: Entered component tax amounts for the selected composite tax group.
+          items:
+            $ref: '#/components/schemas/expense_tax_breakdown_in'
         is_billable:
           $ref: '#/components/schemas/is_billable'
         is_reimbursable:
@@ -19578,6 +19741,81 @@ components:
         - full_card_number
         - expiry_date
         - cvv
+    tax_code_tax_group_out:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - name
+        - code
+        - percentage
+        - is_enabled
+      properties:
+        id:
+          type: string
+          nullable: true
+          description: Identifier of the component tax rate.
+          example: tgE7C7wKESne
+        name:
+          type: string
+          nullable: true
+          description: Name of the component tax rate.
+          example: GST
+        code:
+          $ref: '#/components/schemas/code'
+        percentage:
+          type: number
+          nullable: true
+          description: Component tax rate expressed as a ratio (0.18 represents 18%).
+          example: 0.18
+        is_enabled:
+          type: boolean
+          nullable: true
+          description: Whether the component tax rate is enabled.
+          example: true
+    tax_code_out:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - org_id
+        - name
+        - code
+        - percentage
+        - is_enabled
+        - type
+        - tax_groups
+      properties:
+        id:
+          type: string
+          description: Identifier of the tax rate or tax group.
+          example: tgE7C7wKESne
+        org_id:
+          $ref: '#/components/schemas/org_id'
+        name:
+          type: string
+          description: Name of the tax rate or tax group.
+          example: GST
+        code:
+          $ref: '#/components/schemas/code'
+        percentage:
+          type: number
+          description: Tax rate expressed as a ratio (0.18 represents 18%); for a GROUP, the combined rate of its component tax rates.
+          example: 0.18
+        is_enabled:
+          $ref: '#/components/schemas/is_enabled'
+        type:
+          type: string
+          enum:
+            - RATE
+            - GROUP
+          description: RATE identifies an individual tax rate; GROUP identifies a tax group made of component tax rates.
+          example: RATE
+        tax_groups:
+          type: array
+          description: Component tax rates for a GROUP, ordered by id. Empty for a RATE.
+          items:
+            $ref: '#/components/schemas/tax_code_tax_group_out'
     tax_group_out:
       type: object
       additionalProperties: false
@@ -22007,6 +22245,17 @@ components:
           allOf:
             - $ref: '#/components/schemas/fk_string'
           nullable: true
+        tax_detail_id:
+          allOf:
+            - $ref: '#/components/schemas/fk_string'
+          nullable: true
+          description: Composite tax group selection; mutually exclusive with tax_group_id.
+        tax_breakdown:
+          type: array
+          nullable: true
+          description: Entered component tax amounts for the selected composite tax group.
+          items:
+            $ref: '#/components/schemas/expense_tax_breakdown_in'
         started_at:
           $ref: '#/components/schemas/timestamptz_pst'
         ended_at:
@@ -22125,6 +22374,17 @@ components:
           allOf:
             - $ref: '#/components/schemas/fk_string'
           nullable: true
+        tax_detail_id:
+          allOf:
+            - $ref: '#/components/schemas/fk_string'
+          nullable: true
+          description: Composite tax group selection; mutually exclusive with tax_group_id.
+        tax_breakdown:
+          type: array
+          nullable: true
+          description: Entered component amounts for the chosen target tax; source taxes are not added.
+          items:
+            $ref: '#/components/schemas/expense_tax_breakdown_in'
         tax_amount:
           type: number
           nullable: true

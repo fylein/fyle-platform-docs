@@ -3772,6 +3772,9 @@ components:
         - source_account
         - tax_amount
         - tax_group_id
+        - tax_detail_id
+        - tax_detail
+        - tax_breakdown
         - calculated_tax_amount
         - is_billable
         - is_reimbursable
@@ -3973,6 +3976,53 @@ components:
           allOf:
             - $ref: '#/components/schemas/fk_string'
           nullable: true
+        tax_detail_id:
+          allOf:
+            - $ref: '#/components/schemas/fk_string'
+          nullable: true
+          description: ID of the selected composite tax group, or null for standalone tax rates and untaxed expenses.
+        tax_detail:
+          type: object
+          nullable: true
+          additionalProperties: false
+          required:
+            - name
+            - percentage
+          description: Current metadata of the selected composite tax group, or null when none is selected.
+          properties:
+            name:
+              type: string
+            percentage:
+              type: number
+        tax_breakdown:
+          type: array
+          nullable: true
+          description: Saved component IDs and entered and calculated amounts, enriched with current tax rate metadata. Null for standalone tax rates and untaxed expenses.
+          items:
+            type: object
+            additionalProperties: false
+            required:
+              - tax_group_id
+              - name
+              - code
+              - percentage
+              - tax_amount
+              - calculated_tax_amount
+            properties:
+              tax_group_id:
+                $ref: '#/components/schemas/id_string'
+              name:
+                type: string
+              code:
+                type: string
+                nullable: true
+              percentage:
+                type: number
+              tax_amount:
+                type: number
+              calculated_tax_amount:
+                type: number
+                readOnly: true
         calculated_tax_amount:
           type: number
           nullable: true
